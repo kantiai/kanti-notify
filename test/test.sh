@@ -26,16 +26,21 @@ shell() { # name, command that starts it
   sleep 3
   tmux -L kn send-keys -t "$1" 'sleep 3' Enter; sleep 4
   tmux -L kn send-keys -t "$1" 'true' Enter; sleep 1
-  tmux -L kn send-keys -t "$1" '(sleep 3; exit 4)' Enter; sleep 4
+  tmux -L kn send-keys -t "$1" '(sudo=1 sleep 3; exit 4)' Enter; sleep 4
   tmux -L kn send-keys -t "$1" 'kanti-notify hello there' Enter; sleep 1
   cat "$W/said"; [ "$(wc -l < "$W/said")" -eq 3 ]
   head -1 "$W/said" | grep -q -- "--cmd sleep --status 0 --duration [34]"
-  sed -n 2p "$W/said" | grep -q -- "--status 4 --duration [34]"
+  sed -n 2p "$W/said" | grep -q -- "--cmd sleep --status 4 --duration [34]"
   tail -1 "$W/said" | grep -qx "hello there"
   tmux -L kn kill-session -t "$1"; echo "$1: PASS"
 }
-mkdir "$W/z"; echo "source '$R/kanti-notify.plugin.zsh'" > "$W/z/.zshrc"
+mkdir "$W/z"; echo skip_global_compinit=1 > "$W/z/.zshenv"; echo "source '$R/kanti-notify.plugin.zsh'" > "$W/z/.zshrc"
 shell zsh "env ZDOTDIR=$W/z zsh -i"
 echo "source '$R/bash/kanti-notify.bash'" > "$W/bashrc"
-shell bash "bash --rcfile $W/bashrc -i"
-if [ -n "${OMZ_HOME:-}" ]; then shell oh-my-zsh "env HOME=$OMZ_HOME ZDOTDIR=$OMZ_HOME zsh -i"; fi
+if [ "$(bash -c 'echo $((BASH_VERSINFO[0] * 10 + BASH_VERSINFO[1]))')" -ge 44 ]; then
+  shell bash "bash --rcfile $W/bashrc -i"
+else # macOS: no commands in brackets
+  tmux -L kn new-session -d -s old -e KANTI_NOTIFY_BIN="$W/spy" -e KANTI_NOTIFY_MIN_SECONDS=2 "bash --rcfile $W/bashrc -i"; : > "$W/said"; sleep 3
+  tmux -L kn send-keys -t old 'sleep 3' Enter; sleep 4; cat "$W/said"; grep -q -- "--cmd sleep --status 0 --duration [34]" "$W/said"; echo "bash 3.2: PASS"
+fi
+if [ -n "${OMZ_HOME:-}" ]; then echo skip_global_compinit=1 >> "$OMZ_HOME/.zshenv"; shell oh-my-zsh "env HOME=$OMZ_HOME ZDOTDIR=$OMZ_HOME zsh -i"; fi

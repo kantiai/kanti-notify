@@ -13,19 +13,18 @@ typeset -g _kanti_cmd_start=0
 typeset -g _kanti_cmd_name=""
 
 _kanti_preexec() {
-  local first_word="${1%% *}"
-  first_word="${first_word##*/}"
-  for ign in ${(s: :)KANTI_NOTIFY_IGNORE}; do
-    if [[ "$first_word" == "$ign" ]]; then
-      _kanti_cmd_active=0
-      _kanti_cmd_start=0
-      _kanti_cmd_name=""
-      return
-    fi
+  local w
+  _kanti_cmd_active=0
+  _kanti_cmd_name="Command"
+  # The word people know the command by: not sudo, not VAR=value, not a bracket.
+  for w in ${(z)1}; do
+    case "$w" in ("("|"{"|*=*|sudo|env|time|nohup|command|exec|noglob|-*) continue ;; esac
+    _kanti_cmd_name="${w:t}"
+    break
   done
+  (( ${${(s: :)KANTI_NOTIFY_IGNORE}[(Ie)$_kanti_cmd_name]} )) && return
   _kanti_cmd_active=1
   _kanti_cmd_start=$SECONDS
-  _kanti_cmd_name="$first_word"
 }
 
 _kanti_precmd() {
